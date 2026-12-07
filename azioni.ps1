@@ -121,10 +121,13 @@ foreach ($s in $elenco) {
   foreach ($passo in $s.passi) {
     $n++
     Ev "passo" $n
+    $verificato = $true   # only opening/waiting steps: the window check is enough, no review needed
     foreach ($az in @($passo)) {
+      if ($az.a -notin @("apri blocco note", "apri esplora file", "attendi")) { $verificato = $false }
       try { ChiudiAvvisi; Azione $az.a $az.v; Log "scene $($s.scena) step $n : $($az.a) ok" }
-      catch { Log "AZIONE NON RIUSCITA: scene $($s.scena) step $n '$($az.a) $($az.v)': $_"; Foto ("96_error_{0}_{1}" -f $s.scena, $n) }
+      catch { $verificato = $false; Log "AZIONE NON RIUSCITA: scene $($s.scena) step $n '$($az.a) $($az.v)': $_"; Foto ("96_error_{0}_{1}" -f $s.scena, $n) }
     }
+    if ($verificato) { Ev "ok" $n }
     Start-Sleep 0.8
   }
   Start-Sleep 2.0

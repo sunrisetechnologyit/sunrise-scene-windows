@@ -26,7 +26,7 @@ _NOWIN = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
 
 def leggi_eventi(percorso):
-    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "stop": [], "passi": [], "bersagli": [], "_a": None, "ciak": None, "fine": None, "schermo": None}
+    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "stop": [], "passi": [], "bersagli": [], "ok": [], "_a": None, "ciak": None, "fine": None, "schermo": None}
     for riga in open(percorso, encoding="ascii"):
         v = riga.strip().split(",")
         if len(v) < 5:
@@ -42,6 +42,8 @@ def leggi_eventi(percorso):
             ev["_a"] = (a, b)
         elif tipo == "ber_b" and ev["_a"]:
             ev["bersagli"].append((ms, ev["_a"][0], ev["_a"][1], a, b))
+        elif tipo == "ok":
+            ev["ok"].append((ms, a))
         elif tipo == "passo":
             ev["passi"].append((ms, a))
         elif tipo == "stop":                    # fine di una scena: la pulizia dello schermo che segue non ne fa parte
@@ -220,7 +222,7 @@ def dividi(cartella, finale, log=print):
         subprocess.run([FF, "-y", "-v", "error", "-ss", "%.2f" % ini, "-t", "%.2f" % dur, "-i", finale, "-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", f], **_NOWIN)
         passi = {str(k): round((m_ - t0) / 1000.0 - ini, 2) for m_, k in sorted(ev["passi"]) if ms <= m_ < fine_ms}
         inizi = sorted((m_, k) for m_, k in ev["passi"] if ms <= m_ < fine_ms)
-        dubbi = [k for j, (m_, k) in enumerate(inizi) if not any(m_ <= b[0] < (inizi[j + 1][0] if j + 1 < len(inizi) else fine_ms) for b in ev["bersagli"])]   # passi che qui non si sanno giudicare
+        dubbi = [k for j, (m_, k) in enumerate(inizi) if not any(m_ <= b[0] < (inizi[j + 1][0] if j + 1 < len(inizi) else fine_ms) for b in ev["bersagli"]) and not any(m_ <= o[0] < (inizi[j + 1][0] if j + 1 < len(inizi) else fine_ms) for o in ev["ok"])]   # passi che qui non si sanno giudicare
         json.dump({"durata": round(dur, 2), "passi": passi, "dubbi": dubbi}, open(f[:-4] + ".passi.json", "w"))
         log("scena %d: %.1f s -> %s, passi %s" % (n, dur, f, passi)); out.append(f)
     return out
