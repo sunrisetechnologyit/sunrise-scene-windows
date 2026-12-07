@@ -12,7 +12,7 @@ function ZoomFinestra { $w = Attiva; ZoomEl $w.Current.BoundingRectangle 1.12 }
 # context menu may open upwards or downwards: frame it around the "New" row, with room for the submenu on the right
 function ZoomMenu($voce) { $r = $voce.Current.BoundingRectangle; Zoom ($r.X + $r.Width) ($r.Y + $r.Height / 2) (1100 * $k) }
 # frame the Name column of File Explorer (right of the navigation pane, first rows), where the new name is typed
-function ZoomScrittura { $r = (Attiva).Current.BoundingRectangle; Zoom ($r.X + 430 * $k) ($r.Y + 260 * $k) (860 * $k); Start-Sleep 0.6 }
+function ZoomScrittura { $r = (Attiva).Current.BoundingRectangle; Muovi ([int]($r.X + 560 * $k)) ([int]($r.Y + 340 * $k)) 500; Zoom ($r.X + 430 * $k) ($r.Y + 260 * $k) (860 * $k); Start-Sleep 0.6 }
 function Trova($nome, $secondi = 6) {
   $e = $null
   if ($script:finestraAttiva) { $e = Cerca $script:finestraAttiva @($nome) 2 }
