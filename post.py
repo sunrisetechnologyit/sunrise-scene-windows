@@ -26,7 +26,7 @@ _NOWIN = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
 
 def leggi_eventi(percorso):
-    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "passi": [], "ciak": None, "fine": None, "schermo": None}
+    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "stop": [], "passi": [], "ciak": None, "fine": None, "schermo": None}
     for riga in open(percorso, encoding="ascii"):
         v = riga.strip().split(",")
         if len(v) < 5:
@@ -40,6 +40,8 @@ def leggi_eventi(percorso):
             ev["zoom"].append((ms, a, b, c))
         elif tipo == "passo":
             ev["passi"].append((ms, a))
+        elif tipo == "stop":                    # fine di una scena: la pulizia dello schermo che segue non ne fa parte
+            ev["stop"].append(ms)
         elif tipo == "scena":
             ev["scene"].append((ms, a))
         elif tipo in ("ciak", "fine"):
@@ -179,6 +181,7 @@ def dividi(cartella, finale, log=print):
     out = []
     for i, (ms, n) in enumerate(sc):
         fine_ms = sc[i + 1][0] if i + 1 < len(sc) else (ev["fine"] or ms + 20000)
+        fine_ms = min([x for x in ev["stop"] if ms < x < fine_ms] or [fine_ms])
         ini, dur = max(0.0, (ms - t0) / 1000.0 - 0.3), (fine_ms - ms) / 1000.0 + 0.3
         f = os.path.join(os.path.dirname(os.path.abspath(finale)), "scena_%02d.mp4" % n)
         subprocess.run([FF, "-y", "-v", "error", "-ss", "%.2f" % ini, "-t", "%.2f" % dur, "-i", finale, "-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", f], **_NOWIN)

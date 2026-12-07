@@ -37,7 +37,7 @@ function Azione($a, $v) {
     }
     "nuova cartella" {
       $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6)
-      Zoom ($px + 150 * $k) ($py + 120 * $k) (620 * $k); Muovi $px $py 900; ClicD
+      Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD
       VaiEClicca (Trova "New" 5); Start-Sleep 0.6; $f = Trova "Folder" 5; $c = Centro $f; Muovi $c[0] $c[1] 600; ClicS; Start-Sleep 0.8
       ZoomFinestra; Scrivi $v; Tasti "{ENTER}"; Start-Sleep 1.0
     }
@@ -54,7 +54,7 @@ function Azione($a, $v) {
     "menu" { ZoomFinestra; foreach ($voce in ($v -split '>')) { VaiEClicca (Trova $voce.Trim() 5); Start-Sleep 1.4 } }
     "clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; VaiEClicca $e; Start-Sleep 1.2 }
     "clic destro" {
-      if ($v -in @("empty", "vuoto")) { $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6); Zoom ($px + 150 * $k) ($py + 120 * $k) (620 * $k); Muovi $px $py 900; ClicD }
+      if ($v -in @("empty", "vuoto")) { $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6); Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD }
       else { $e = Trova $v; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k); VaiEClicca $e $true }
       Start-Sleep 1.2
     }
@@ -103,6 +103,7 @@ foreach ($s in $elenco) {
     Start-Sleep 0.8
   }
   Start-Sleep 2.0
+  Ev "stop"
   # leave a clean desktop for the next scene
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   try { (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { $_.Quit() } } catch {}
