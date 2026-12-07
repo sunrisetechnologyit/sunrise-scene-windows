@@ -9,6 +9,13 @@ function Sistema($w, $larg = 0.62, $alt = 0.70) {
 }
 function Attiva { if (-not $script:finestraAttiva) { throw "no active window" }; return $script:finestraAttiva }
 function ZoomFinestra { $w = Attiva; ZoomEl $w.Current.BoundingRectangle 1.12 }
+# context menu may open upwards or downwards: frame it around the "New" row, with room for the submenu on the right
+function ZoomMenu($voce) { $r = $voce.Current.BoundingRectangle; Zoom ($r.X + $r.Width) ($r.Y + $r.Height / 2) (1100 * $k) }
+# frame the box that is receiving the typed name
+function ZoomScrittura {
+  $r = [Windows.Automation.AutomationElement]::FocusedElement.Current.BoundingRectangle
+  if ($r.Width -gt 0 -and $r.Width -lt 1500 * $k) { Zoom ($r.X + 250 * $k) $r.Y (900 * $k); Start-Sleep 0.6 } else { ZoomFinestra }
+}
 function Trova($nome, $secondi = 6) {
   $e = $null
   if ($script:finestraAttiva) { $e = Cerca $script:finestraAttiva @($nome) 2 }
@@ -38,8 +45,8 @@ function Azione($a, $v) {
     "nuova cartella" {
       $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6)
       Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD
-      VaiEClicca (Trova "New" 5); Start-Sleep 0.6; $f = Trova "Folder" 5; $c = Centro $f; Muovi $c[0] $c[1] 600; ClicS; Start-Sleep 0.8
-      ZoomFinestra; Scrivi $v; Tasti "{ENTER}"; Start-Sleep 1.0
+      Start-Sleep 0.6; $voceNew = Trova "New" 5; ZoomMenu $voceNew; VaiEClicca $voceNew; Start-Sleep 0.6; $f = Trova "Folder" 5; $c = Centro $f; Muovi $c[0] $c[1] 600; ClicS; Start-Sleep 0.8
+      ZoomScrittura; Scrivi $v; Start-Sleep 0.6; Tasti "{ENTER}"; Start-Sleep 1.0
     }
     "rinomina" {
       $vecchio, $nuovo = ($v -split '>', 2) | ForEach-Object { $_.Trim() }
@@ -57,7 +64,7 @@ function Azione($a, $v) {
     "menu" { ZoomFinestra; foreach ($voce in ($v -split '>')) { VaiEClicca (Trova $voce.Trim() 5); Start-Sleep 1.4 } }
     "clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; VaiEClicca $e; Start-Sleep 1.2 }
     "clic destro" {
-      if ($v -in @("empty", "vuoto")) { $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6); Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD }
+      if ($v -in @("empty", "vuoto")) { $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6); Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD; Start-Sleep 0.6; $voceNew = Cerca (Radice) @("New") 3; if ($voceNew) { ZoomMenu $voceNew } }
       else { $e = Trova $v; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k); VaiEClicca $e $true }
       Start-Sleep 1.2
     }
