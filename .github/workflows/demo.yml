@@ -25,6 +25,7 @@ jobs:
           name: grezzo
           path: out/
           if-no-files-found: warn
+          retention-days: 2
   finale:
     # post-produzione (freccia, cerchi, zoom) e controlli: su Linux (costa meno minuti), parte appena finisce la registrazione
     needs: registra
@@ -53,3 +54,4 @@ jobs:
           name: finale
           path: finale/
           if-no-files-found: warn
+          retention-days: 2
