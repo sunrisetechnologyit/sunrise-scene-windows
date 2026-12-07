@@ -8,11 +8,27 @@ function Sistema($w, $larg = 0.62, $alt = 0.70) {
   [Mx]::SetWindowPos([IntPtr]$w.Current.NativeWindowHandle, [IntPtr]::Zero, [int]($SW * 0.12), [int]($SH * 0.10), [int]($SW * $larg), [int]($SH * $alt), 0x44) | Out-Null; Start-Sleep 1.0
 }
 function Attiva { if (-not $script:finestraAttiva) { throw "no active window" }; return $script:finestraAttiva }
+# rectangles of what MUST be visible: post.py frames them and reports the steps it could not check
+function Bersaglio($r) { if ($r.Width -gt 0 -and $r.Width -lt $SW * 0.9 -and $r.Height -gt 0 -and $r.Height -lt $SH * 0.9) { Ev "ber_a" $r.X $r.Y 0; Ev "ber_b" ($r.X + $r.Width) ($r.Y + $r.Height) 0 } }
+function BersaglioXY($x, $y, $w, $h) { Ev "ber_a" $x $y 0; Ev "ber_b" ($x + $w) ($y + $h) 0 }
+function TestoDi($w) {
+  foreach ($tipo in @([Windows.Automation.ControlType]::Document, [Windows.Automation.ControlType]::Edit)) {
+    $d = $w.FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, $tipo)))
+    if (-not $d) { continue }
+    try { return $d.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value } catch {}
+    try { return $d.GetCurrentPattern([Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1) } catch {}
+  }
+  return $null
+}
+function DeveEsistere($nome) {
+  if ($nome -match '[\\/:]') { return }
+  if (-not (Get-ChildItem (Join-Path $env:USERPROFILE "Documents") -Filter "$nome*" -ErrorAction SilentlyContinue)) { throw "result not verified: '$nome' is not in Documents" }
+}
 function ZoomFinestra { $w = Attiva; ZoomEl $w.Current.BoundingRectangle 1.12 }
 # context menu may open upwards or downwards: frame it around the "New" row, with room for the submenu on the right
-function ZoomMenu($voce) { $r = $voce.Current.BoundingRectangle; Zoom ($r.X + $r.Width) ($r.Y + $r.Height / 2) (1100 * $k) }
+function ZoomMenu($voce) { $r = $voce.Current.BoundingRectangle; Zoom ($r.X + $r.Width) ($r.Y + $r.Height / 2) (1100 * $k); $menu = [Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($voce); if ($menu) { Bersaglio $menu.Current.BoundingRectangle } else { Bersaglio $r } }
 # frame the Name column of File Explorer (right of the navigation pane, first rows), where the new name is typed
-function ZoomScrittura { $r = (Attiva).Current.BoundingRectangle; Muovi ([int]($r.X + 560 * $k)) ([int]($r.Y + 340 * $k)) 500; Zoom ($r.X + 430 * $k) ($r.Y + 260 * $k) (860 * $k); Start-Sleep 0.6 }
+function ZoomScrittura { $r = (Attiva).Current.BoundingRectangle; Muovi ([int]($r.X + 560 * $k)) ([int]($r.Y + 340 * $k)) 500; Zoom ($r.X + 430 * $k) ($r.Y + 260 * $k) (860 * $k); Start-Sleep 0.6; $casella = [Windows.Automation.AutomationElement]::FocusedElement.Current.BoundingRectangle; if ($casella.Height -lt 70 * $k) { Bersaglio $casella } }
 function Trova($nome, $secondi = 6) {
   $e = $null
   if ($script:finestraAttiva) { $e = Cerca $script:finestraAttiva @($nome) 2 }
@@ -20,7 +36,7 @@ function Trova($nome, $secondi = 6) {
   if (-not $e) { throw "element '$nome' not found" }
   return $e
 }
-function Bottone([string[]]$nomi) { $w = Attiva; $b = Cerca $w $nomi 4; if (-not $b) { $b = CercaId $w $nomi[0] }; if (-not $b) { throw "button '$($nomi[0])' not found" }; $r = $b.Current.BoundingRectangle; Zoom ($r.X + $r.Width / 2 - 40 * $k) ($r.Y + 90 * $k) (820 * $k); VaiEClicca $b }
+function Bottone([string[]]$nomi) { $w = Attiva; $b = Cerca $w $nomi 4; if (-not $b) { $b = CercaId $w $nomi[0] }; if (-not $b) { throw "button '$($nomi[0])' not found" }; $r = $b.Current.BoundingRectangle; Zoom ($r.X + $r.Width / 2 - 40 * $k) ($r.Y + 90 * $k) (820 * $k); Bersaglio $r; VaiEClicca $b }
 function CombinazioneTasti($v) {
   $volte = 1
   if ($v -match '^(.*?)\s*x\s*(\d+)$') { $v = $Matches[1]; $volte = [int]$Matches[2] }
@@ -42,35 +58,37 @@ function Azione($a, $v) {
     "nuova cartella" {
       $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6)
       Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD
-      Start-Sleep 0.6; $voceNew = Trova "New" 5; ZoomMenu $voceNew; VaiEClicca $voceNew; Start-Sleep 0.6; $f = Trova "Folder" 5; $c = Centro $f; Muovi $c[0] $c[1] 600; ClicS; Start-Sleep 0.8
-      ZoomScrittura; Scrivi $v; Start-Sleep 0.6; Tasti "{ENTER}"; Start-Sleep 1.0
+      Start-Sleep 0.6; $voceNew = Trova "New" 5; ZoomMenu $voceNew; VaiEClicca $voceNew; Start-Sleep 0.6; $f = Trova "Folder" 5; Bersaglio $f.Current.BoundingRectangle; $c = Centro $f; Muovi $c[0] $c[1] 600; ClicS; Start-Sleep 0.8
+      ZoomScrittura; Scrivi $v; Start-Sleep 0.6; Tasti "{ENTER}"; Start-Sleep 1.0; DeveEsistere $v
     }
     "rinomina" {
       $vecchio, $nuovo = ($v -split '>', 2) | ForEach-Object { $_.Trim() }
       if (-not $nuovo) { throw "rename needs 'Old > New'" }
-      $e = Trova $vecchio; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k)
-      VaiEClicca $e; Start-Sleep 0.4; Tasti "{F2}"; Start-Sleep 0.6; Tasti "^a"; Scrivi $nuovo; Tasti "{ENTER}"; Start-Sleep 1.0
+      $e = Trova $vecchio; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k); Bersaglio $r
+      VaiEClicca $e; Start-Sleep 0.4; Tasti "{F2}"; Start-Sleep 0.6; Tasti "^a"; Scrivi $nuovo; Tasti "{ENTER}"; Start-Sleep 1.0; DeveEsistere $nuovo
     }
     "scrivi" {
       # typed text must be readable in the small window of the course video: zoom on the top-left text area of Notepad
-      if ($script:finestraAttiva -and $script:finestraAttiva.Current.ClassName -eq "Notepad") { $r = $script:finestraAttiva.Current.BoundingRectangle; Zoom ($r.X + 330 * $k) ($r.Y + 200 * $k) (700 * $k); Start-Sleep 0.5 }
-      Scrivi $v; Start-Sleep 0.8 }
+      if ($script:finestraAttiva -and $script:finestraAttiva.Current.ClassName -eq "Notepad") { $r = $script:finestraAttiva.Current.BoundingRectangle; Zoom ($r.X + 330 * $k) ($r.Y + 200 * $k) (700 * $k); BersaglioXY ($r.X + 8 * $k) ($r.Y + 50 * $k) (420 * $k) (110 * $k); Start-Sleep 0.5 }
+      Scrivi $v; Start-Sleep 0.8
+      if ($script:finestraAttiva -and $script:finestraAttiva.Current.ClassName -eq "Notepad") { $t = TestoDi $script:finestraAttiva; if ($null -ne $t -and -not $t.Contains($v)) { throw "result not verified: the typed text is not in Notepad" } }
+    }
     "tasto" { CombinazioneTasti $v; Start-Sleep 0.5 }
     "copia" { Tasti "^c"; Start-Sleep 0.6 }
     "incolla" { Tasti "^v"; Start-Sleep 0.9 }
-    "menu" { ZoomFinestra; foreach ($voce in ($v -split '>')) { VaiEClicca (Trova $voce.Trim() 5); Start-Sleep 1.4 } }
-    "clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; VaiEClicca $e; Start-Sleep 1.2 }
+    "menu" { ZoomFinestra; foreach ($voce in ($v -split '>')) { $m = Trova $voce.Trim() 5; Bersaglio $m.Current.BoundingRectangle; VaiEClicca $m; Start-Sleep 1.4 } }
+    "clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; Bersaglio $e.Current.BoundingRectangle; VaiEClicca $e; Start-Sleep 1.2 }
     "clic destro" {
       if ($v -in @("empty", "vuoto")) { $w = Attiva; $r = $w.Current.BoundingRectangle; $px = [int]($r.X + $r.Width * 0.6); $py = [int]($r.Y + $r.Height * 0.6); Zoom $px $py (1100 * $k); Muovi $px $py 900; ClicD; Start-Sleep 0.6; $voceNew = Cerca (Radice) @("New") 3; if ($voceNew) { ZoomMenu $voceNew } }
-      else { $e = Trova $v; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k); VaiEClicca $e $true }
+      else { $e = Trova $v; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k); Bersaglio $r; VaiEClicca $e $true }
       Start-Sleep 1.2
     }
-    "doppio clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; $c = Centro $e; Muovi $c[0] $c[1]; Premi $false; Rilascia $false; Start-Sleep -m 110; Premi $false; Rilascia $false; Start-Sleep 1.8 }
+    "doppio clic" { $e = Trova $v; ZoomEl $e.Current.BoundingRectangle 6; Bersaglio $e.Current.BoundingRectangle; $c = Centro $e; Muovi $c[0] $c[1]; Premi $false; Rilascia $false; Start-Sleep -m 110; Premi $false; Rilascia $false; Start-Sleep 1.8 }
     "salva come" {
       Tasti "^+s"; Start-Sleep 2.2
       $dlg = (Radice).FindFirst([Windows.Automation.TreeScope]::Descendants, (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ClassNameProperty, "#32770")))
       if (-not $dlg) { throw "Save As dialog did not open" }
-      ZoomEl $dlg.Current.BoundingRectangle 1.15; Start-Sleep 0.8; Scrivi $v; Start-Sleep 0.8; Tasti "{ENTER}"; Start-Sleep 1.8; ZoomFinestra
+      ZoomEl $dlg.Current.BoundingRectangle 1.15; Bersaglio $dlg.Current.BoundingRectangle; Start-Sleep 0.8; Scrivi $v; Start-Sleep 0.8; Tasti "{ENTER}"; Start-Sleep 1.8; ZoomFinestra; DeveEsistere $v
     }
     "salva" { Tasti "^s"; Start-Sleep 1.5 }
     "ingrandisci" { Bottone @("Maximize", "Restore Down", "Restore"); ZoomTutto; Start-Sleep 1.6 }

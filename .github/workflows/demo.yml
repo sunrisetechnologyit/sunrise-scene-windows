@@ -11,6 +11,10 @@ on:
         description: "random label to recognise this run"
         required: false
         default: ""
+      largo:
+        description: "shot width factor, used when a scene is recorded again"
+        required: false
+        default: ""
       azioni:
         description: "base64 JSON of generic desktop actions (azioni.ps1); empty = built-in demos"
         required: false
@@ -27,6 +31,7 @@ jobs:
         env:
           SOLO: ${{ inputs.solo }}
           AZIONI: ${{ inputs.azioni }}
+          LARGO: ${{ inputs.largo }}
         run: ./demo.ps1
       - name: Salva la registrazione grezza
         if: always()

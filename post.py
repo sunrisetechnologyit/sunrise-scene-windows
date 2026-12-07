@@ -26,7 +26,7 @@ _NOWIN = {"creationflags": 0x08000000} if os.name == "nt" else {}
 
 
 def leggi_eventi(percorso):
-    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "stop": [], "passi": [], "ciak": None, "fine": None, "schermo": None}
+    ev = {"p": [], "clic": [], "zoom": [], "scene": [], "stop": [], "passi": [], "bersagli": [], "_a": None, "ciak": None, "fine": None, "schermo": None}
     for riga in open(percorso, encoding="ascii"):
         v = riga.strip().split(",")
         if len(v) < 5:
@@ -38,6 +38,10 @@ def leggi_eventi(percorso):
             ev["clic"].append((ms, a, b, c))
         elif tipo == "zoom":
             ev["zoom"].append((ms, a, b, c))
+        elif tipo == "ber_a":
+            ev["_a"] = (a, b)
+        elif tipo == "ber_b" and ev["_a"]:
+            ev["bersagli"].append((ms, ev["_a"][0], ev["_a"][1], a, b))
         elif tipo == "passo":
             ev["passi"].append((ms, a))
         elif tipo == "stop":                    # fine di una scena: la pulizia dello schermo che segue non ne fa parte
@@ -70,7 +74,26 @@ def camera(ev_zoom, te, W, H):
     return tuple(inizio[i] + (bersaglio[i] - inizio[i]) * e for i in range(3))
 
 
-def inquadratura(ev_zoom, te, W, H, pos, margine=70):
+def sistema_zoom(zoom, bersagli, W, H, margine=24):
+    """Primo controllo, senza IA: ogni inquadratura viene allargata o spostata finche' contiene cio' che deve vedersi in quel momento. Ritorna (zoom, quante corrette)."""
+    out, corrette = [], 0
+    for i, (ms, cx, cy, w) in enumerate(zoom):
+        fine = zoom[i + 1][0] if i + 1 < len(zoom) else 1e18
+        r = [b for b in bersagli if ms - 400 <= b[0] < fine]
+        if r and w < W - 1:
+            x1, y1 = min(b[1] for b in r) - margine, min(b[2] for b in r) - margine
+            x2, y2 = max(b[3] for b in r) + margine, max(b[4] for b in r) + margine
+            nw = min(float(W), max(float(w), x2 - x1, (y2 - y1) * W / float(H))); nh = nw * H / W
+            ncx = min(max(cx, x2 - nw / 2), x1 + nw / 2) if nw >= x2 - x1 else (x1 + x2) / 2
+            ncy = min(max(cy, y2 - nh / 2), y1 + nh / 2) if nh >= y2 - y1 else (y1 + y2) / 2
+            if abs(nw - w) > 2 or abs(ncx - cx) > 2 or abs(ncy - cy) > 2:
+                corrette += 1
+            cx, cy, w = ncx, ncy, nw
+        out.append((ms, cx, cy, w))
+    return out, corrette
+
+
+def inquadratura(ev_zoom, te, W, H, pos, margine=70, tieni=None):
     """(x0, y0, w, h, seguito): rettangolo ripreso all'istante te. Se la freccia uscirebbe dall'inquadratura, la telecamera si sposta il minimo per tenerla dentro.
     'seguito' = True quando e' stato necessario (utile al controllo: troppi inseguimenti = zoom da sistemare nello script)."""
     cx, cy, w = camera(ev_zoom, te, W, H)
@@ -85,6 +108,11 @@ def inquadratura(ev_zoom, te, W, H, pos, margine=70):
         elif py > y0 + h - m: ny = py - h + m
         nx = min(max(nx, 0), W - w); ny = min(max(ny, 0), H - h)
         seguito = (abs(nx - x0) > 1 or abs(ny - y0) > 1)
+        if tieni:                                    # inseguendo la freccia non si deve perdere cio' che va visto
+            bx1, by1, bx2, by2 = tieni
+            if bx2 - bx1 <= w: nx = min(max(nx, bx2 - w), bx1)
+            if by2 - by1 <= h: ny = min(max(ny, by2 - h), by1)
+            nx = min(max(nx, 0), W - w); ny = min(max(ny, 0), H - h)
         x0, y0 = nx, ny
     return x0, y0, w, h, seguito
 
@@ -136,6 +164,8 @@ def elabora(cartella, uscita=None, log=print):
     scrivi = subprocess.Popen([FF, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "%dx%d" % (OUT_W, OUT_H), "-r", str(FPS), "-i", "-",
                                "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", uscita],
                               stdin=subprocess.PIPE, **_NOWIN)
+    ev["zoom"], corrette = sistema_zoom(ev["zoom"], ev["bersagli"], W, H)
+    log("CONTROLLO INQUADRATURE: %d bersagli, %d inquadrature corrette da sole" % (len(ev["bersagli"]), corrette))
     n_byte = W * H * 3
     i, t_flash, scritti = 0, None, 0
     while True:
@@ -161,7 +191,10 @@ def elabora(cartella, uscita=None, log=print):
         disegna_cerchi(fr, ev["clic"], tm, s)
         if pos:
             disegna_freccia(fr, pos[0], pos[1], s)
-        x0, y0, w, h, _ = inquadratura(ev["zoom"], te, W, H, pos)
+        da = max([z[0] for z in ev["zoom"] if z[0] <= te] or [0]) - 400
+        vivi = [b for b in ev["bersagli"] if da <= b[0] <= te + 300 and te - b[0] < 5000]
+        tieni = (vivi[-1][1], vivi[-1][2], vivi[-1][3], vivi[-1][4]) if vivi else None
+        x0, y0, w, h, _ = inquadratura(ev["zoom"], te, W, H, pos, tieni=tieni)
         k = OUT_W / w
         M = np.float32([[k, 0, -x0 * k], [0, k, -y0 * k]])
         out = cv2.warpAffine(fr, M, (OUT_W, OUT_H), flags=cv2.INTER_CUBIC if k > 1 else cv2.INTER_AREA)
@@ -186,7 +219,9 @@ def dividi(cartella, finale, log=print):
         f = os.path.join(os.path.dirname(os.path.abspath(finale)), "scena_%02d.mp4" % n)
         subprocess.run([FF, "-y", "-v", "error", "-ss", "%.2f" % ini, "-t", "%.2f" % dur, "-i", finale, "-an", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", f], **_NOWIN)
         passi = {str(k): round((m_ - t0) / 1000.0 - ini, 2) for m_, k in sorted(ev["passi"]) if ms <= m_ < fine_ms}
-        json.dump({"durata": round(dur, 2), "passi": passi}, open(f[:-4] + ".passi.json", "w"))
+        inizi = sorted((m_, k) for m_, k in ev["passi"] if ms <= m_ < fine_ms)
+        dubbi = [k for j, (m_, k) in enumerate(inizi) if not any(m_ <= b[0] < (inizi[j + 1][0] if j + 1 < len(inizi) else fine_ms) for b in ev["bersagli"])]   # passi che qui non si sanno giudicare
+        json.dump({"durata": round(dur, 2), "passi": passi, "dubbi": dubbi}, open(f[:-4] + ".passi.json", "w"))
         log("scena %d: %.1f s -> %s, passi %s" % (n, dur, f, passi)); out.append(f)
     return out
 

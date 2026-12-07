@@ -71,7 +71,7 @@ function Premi($destro = $false) { $p = Pos; Ev "clic" $p.X $p.Y ([int]$destro);
 function Rilascia($destro = $false) { if ($destro) { [Mx]::mouse_event(16,0,0,0,[UIntPtr]::Zero) } else { [Mx]::mouse_event(4,0,0,0,[UIntPtr]::Zero) } }
 function ClicS { Premi $false; Start-Sleep -m 90; Rilascia $false; Start-Sleep -m 500 }
 function ClicD { Premi $true; Start-Sleep -m 90; Rilascia $true; Start-Sleep -m 900 }
-function Zoom($cx, $cy, $w) { ChiudiAvvisi; Ev "zoom" $cx $cy $w }
+function Zoom($cx, $cy, $w) { ChiudiAvvisi; $largo = 1.0; if ($env:LARGO) { $largo = [double]::Parse($env:LARGO, [Globalization.CultureInfo]::InvariantCulture) }; Ev "zoom" $cx $cy ([Math]::Min($w * $largo, $SW)) }
 function ZoomTutto { Ev "zoom" ($SW / 2) ($SH / 2) $SW }
 function ZoomEl($rect, $margine = 1.12) { $w = [Math]::Max($rect.Width * $margine, $rect.Height * $margine * 16 / 9); Zoom ($rect.X + $rect.Width / 2) ($rect.Y + $rect.Height / 2) $w }
 function Radice { [Windows.Automation.AutomationElement]::RootElement }
