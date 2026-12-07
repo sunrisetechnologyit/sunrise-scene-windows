@@ -148,6 +148,7 @@ Ciak
 Foto "00_desktop"
 
 # ---------- la dimostrazione ----------
+if ($env:AZIONI) { . "$PSScriptRootzioni.ps1" } else {   # azioni generiche decise nello storyboard; senza, le dimostrazioni fisse qui sotto
 # Regola di sincronia: lo zoom IN parte quando il mouse comincia a muoversi verso il bersaglio; lo zoom OUT subito dopo il risultato visibile.
 if ($env:SOLO -ne "nuove") {   # SOLO=nuove: si rifanno solo le scene 10-14 (Blocco Note e Esplora file); le scene 6 e 9 restano quelle gia' registrate
 try {
@@ -382,6 +383,8 @@ try {
   try { $f14.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close() } catch { Log "chiusura Esplora (14): $_" }
   Start-Sleep 1.0
 } catch { Log "ERRORE in Esplora file (14): $_"; Foto "97_errore_esplora14" }
+
+}
 
 # ---------- fine ----------
 Start-Sleep 1; Ev "fine"

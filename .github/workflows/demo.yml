@@ -6,6 +6,10 @@ on:
         description: "nuove = solo le scene 10-14 (Blocco Note, Esplora file); vuoto = tutte"
         required: false
         default: ""
+      azioni:
+        description: "base64 JSON of generic desktop actions (azioni.ps1); empty = built-in demos"
+        required: false
+        default: ""
 jobs:
   registra:
     runs-on: windows-2025
@@ -17,6 +21,7 @@ jobs:
         timeout-minutes: 20
         env:
           SOLO: ${{ inputs.solo }}
+          AZIONI: ${{ inputs.azioni }}
         run: ./demo.ps1
       - name: Salva la registrazione grezza
         if: always()
