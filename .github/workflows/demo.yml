@@ -39,8 +39,10 @@ jobs:
           path: grezzo
       - name: Strumenti
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          pip install --quiet numpy opencv-python-headless
+          # ffmpeg da pip (pochi secondi): con apt-get il 2026-12-07 sono serviti 11 minuti e mezzo
+          pip install --quiet numpy opencv-python-headless imageio-ffmpeg
+          mkdir -p "$HOME/bin" && ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$HOME/bin/ffmpeg"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
       - name: Post-produzione e controlli
         run: |
           mkdir -p finale
