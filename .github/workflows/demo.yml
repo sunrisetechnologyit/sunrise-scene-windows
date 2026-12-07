@@ -1,9 +1,14 @@
 name: scene-windows
+run-name: scene-windows ${{ inputs.marca }}
 on:
   workflow_dispatch:
     inputs:
       solo:
         description: "nuove = solo le scene 10-14 (Blocco Note, Esplora file); vuoto = tutte"
+        required: false
+        default: ""
+      marca:
+        description: "random label to recognise this run"
         required: false
         default: ""
       azioni:
