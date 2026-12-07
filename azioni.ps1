@@ -11,11 +11,8 @@ function Attiva { if (-not $script:finestraAttiva) { throw "no active window" };
 function ZoomFinestra { $w = Attiva; ZoomEl $w.Current.BoundingRectangle 1.12 }
 # context menu may open upwards or downwards: frame it around the "New" row, with room for the submenu on the right
 function ZoomMenu($voce) { $r = $voce.Current.BoundingRectangle; Zoom ($r.X + $r.Width) ($r.Y + $r.Height / 2) (1100 * $k) }
-# frame the box that is receiving the typed name
-function ZoomScrittura {
-  $r = [Windows.Automation.AutomationElement]::FocusedElement.Current.BoundingRectangle
-  if ($r.Width -gt 0 -and $r.Width -lt 1500 * $k) { Zoom ($r.X + 250 * $k) $r.Y (900 * $k); Start-Sleep 0.6 } else { ZoomFinestra }
-}
+# frame the Name column of File Explorer (right of the navigation pane, first rows), where the new name is typed
+function ZoomScrittura { $r = (Attiva).Current.BoundingRectangle; Zoom ($r.X + 430 * $k) ($r.Y + 260 * $k) (860 * $k); Start-Sleep 0.6 }
 function Trova($nome, $secondi = 6) {
   $e = $null
   if ($script:finestraAttiva) { $e = Cerca $script:finestraAttiva @($nome) 2 }
