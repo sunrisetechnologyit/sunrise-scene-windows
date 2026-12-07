@@ -47,7 +47,10 @@ function Azione($a, $v) {
       $e = Trova $vecchio; $r = $e.Current.BoundingRectangle; Zoom ($r.X + 380 * $k) ($r.Y + 190 * $k) (900 * $k)
       VaiEClicca $e; Start-Sleep 0.4; Tasti "{F2}"; Start-Sleep 0.6; Tasti "^a"; Scrivi $nuovo; Tasti "{ENTER}"; Start-Sleep 1.0
     }
-    "scrivi" { Scrivi $v; Start-Sleep 0.8 }
+    "scrivi" {
+      # typed text must be readable in the small window of the course video: zoom on the top-left text area of Notepad
+      if ($script:finestraAttiva -and $script:finestraAttiva.Current.ClassName -eq "Notepad") { $r = $script:finestraAttiva.Current.BoundingRectangle; Zoom ($r.X + 330 * $k) ($r.Y + 200 * $k) (700 * $k); Start-Sleep 0.5 }
+      Scrivi $v; Start-Sleep 0.8 }
     "tasto" { CombinazioneTasti $v; Start-Sleep 0.5 }
     "copia" { Tasti "^c"; Start-Sleep 0.6 }
     "incolla" { Tasti "^v"; Start-Sleep 0.9 }
