@@ -1,0 +1,55 @@
+name: scene-windows
+on:
+  workflow_dispatch:
+    inputs:
+      solo:
+        description: "nuove = solo le scene 10-14 (Blocco Note, Esplora file); vuoto = tutte"
+        required: false
+        default: ""
+jobs:
+  registra:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Registra la dimostrazione
+        shell: powershell
+        timeout-minutes: 20
+        env:
+          SOLO: ${{ inputs.solo }}
+        run: ./demo.ps1
+      - name: Salva la registrazione grezza
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grezzo
+          path: out/
+          if-no-files-found: warn
+  finale:
+    # post-produzione (freccia, cerchi, zoom) e controlli: su Linux (costa meno minuti), parte appena finisce la registrazione
+    needs: registra
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: grezzo
+          path: grezzo
+      - name: Strumenti
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install --quiet numpy opencv-python-headless
+      - name: Post-produzione e controlli
+        run: |
+          mkdir -p finale
+          python post.py grezzo finale/demo_finale.mp4
+          cp grezzo/eventi.csv grezzo/log.txt finale/
+          python controlli.py grezzo finale || true
+      - name: Salva il risultato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finale
+          path: finale/
+          if-no-files-found: warn
