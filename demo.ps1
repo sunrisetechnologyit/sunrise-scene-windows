@@ -2,6 +2,10 @@
 # La freccia del mouse non si vede nella registrazione di questo Windows: la disegna poi post.py usando eventi.csv (posizioni e clic al millisecondo),
 # che usa anche gli stessi eventi per lo zoom sulla parte di cui si parla.
 $ErrorActionPreference = "Continue"
+# utente 2026-12-13: 'i passaggi un pochino piu' lenti': tutte le pause (anche i passi del mouse) durano 1,25 volte
+$PIANO = 1.25
+function Start-Sleep { param([Parameter(Position = 0)][double]$Seconds = 0, [Alias('m')][int]$Milliseconds = 0)
+  Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds ([int](($Seconds * 1000 + $Milliseconds) * $PIANO)) }
 New-Item -ItemType Directory -Force out | Out-Null
 $ev = New-Object System.Collections.Generic.List[string]
 function Ms { [long]([DateTime]::UtcNow.Ticks / 10000) }
