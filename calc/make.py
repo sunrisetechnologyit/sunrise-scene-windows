@@ -23,6 +23,7 @@ def profile(dirp):
     x = ('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
          + item("/org.openoffice.Office.Linguistic/General", "UILocale", "it")
          + item("/org.openoffice.Setup/L10N", "ooLocale", "it")
+         + item("/org.openoffice.Office.Linguistic/General", "IsSpellAuto", "false")
          + item("/org.openoffice.Setup/L10N", "ooSetupSystemLocale", "it-IT")
          + item("/org.openoffice.Setup/Office", "ooSetupInstCompleted", "true")
          + item("/org.openoffice.Office.Common/Misc", "FirstRun", "false")
