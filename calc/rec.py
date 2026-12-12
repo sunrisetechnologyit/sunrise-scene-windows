@@ -124,33 +124,94 @@ def pick(label, combo, index):
     it = items[index]
     click(it[2], it[3], dur=0.35); time.sleep(0.5); mark(label); shot(label); time.sleep(0.4)
 
+
+import numpy as np
+
+def green_point():
+    a = np.asarray(ImageGrab.grab().convert("RGB")).astype(int)
+    m = (np.abs(a[..., 0] - 0) < 14) & (np.abs(a[..., 1] - 169) < 14) & (np.abs(a[..., 2] - 51) < 14)
+    m[:180] = False; m[:, :380] = False
+    ys, xs = np.nonzero(m)
+    if len(ys) == 0:
+        raise RuntimeError("green swatch not found")
+    y0, x0 = ys[0], xs[0]
+    near = (np.abs(ys - y0) < 14) & (np.abs(xs - x0) < 14)
+    return int(xs[near].mean()), int(ys[near].mean())
+
+def step_(name, fn):
+    try:
+        fn(); mark(name); shot(name)
+    except Exception as ex:
+        print("ERROR", name, ex, flush=True); shot("error_" + name); dump("error_" + name)
+
+def xy(types, pattern, fallback, cond=lambda e: True, pick_i=0):
+    """centre of a control, or the position measured on run 1"""
+    try:
+        c = sorted([e for e in elements() if e[0] in types and re.match(pattern, e[1], re.I) and cond(e)], key=lambda e: e[3])
+        return c[pick_i][2], c[pick_i][3]
+    except Exception:
+        print("fallback", pattern, fallback, flush=True)
+        return fallback
+
+def close_popups():
+    for title in ("System Properties", "Performance Options"):
+        h = u.FindWindowW(None, title)
+        if h:
+            u.PostMessageW(h, 0x10, 0, 0); print("closed", title); time.sleep(0.8)
+
+def choose(pos, downs):
+    """open the drop-down with the mouse, then walk the list so every style is visible"""
+    click(*pos, dur=0.4); time.sleep(0.5)
+    keyboard.send_keys("{UP 20}"); time.sleep(0.2)
+    for _ in range(downs):
+        keyboard.send_keys("{DOWN}"); time.sleep(0.28)
+    time.sleep(0.4); keyboard.send_keys("{ENTER}"); time.sleep(0.7)
+
+close_popups()
+w = u.GetForegroundWindow()
+elements(); time.sleep(2); elements()                       # wake up LibreOffice accessibility before anything opens
+keyboard.send_keys("{F10}{ESC}"); time.sleep(1); close_popups()
+keyboard.send_keys("^{HOME}"); time.sleep(0.5); shot("before")
+
 rec = threading.Thread(target=recorder); u.SetCursorPos(700, 450); rec.start(); time.sleep(1.2)
-try:
-    mark("start")
-    click(108, 192, dur=0.7); mark("cell")
-    click(108, 192, right=True, dur=0.2); time.sleep(0.4); mark("menu"); shot("menu")
-    m = find(("MenuItem",), r"(Formatta celle|Format Cells)")
-    click(m[2], m[3]); time.sleep(1.5); mark("dialog"); shot("dialog"); dump("dialog")
-    t = find(("ListItem",), r"(Effetti carattere|Font Effects)")
-    click(t[2], t[3]); time.sleep(1.0); mark("effects"); shot("effects"); dump("effects")
-    els = elements()
-    combos = sorted([e for e in els if e[0] == "ComboBox" and e[4] > 450 and e[1] != "A1"], key=lambda e: e[3])
-    colors = sorted([e for e in els if e[0] == "MenuItem" and re.match(r"(Automatic|Automatico)", e[1])], key=lambda e: e[3])
-    over, strike, under = combos[0], combos[1], combos[2]
-    for label, i in (("strike1", 1), ("strike2", 2), ("strikeX", -1), ("strike0", 0)):
-        pick(label, strike, i)
-    for label, i in (("over1", 1), ("over2", 2), ("over0", 0)):
-        pick(label, over, i)
-    for label, i in (("under1", 1), ("under3", 4), ("underDouble", 2)):
-        pick(label, under, i)
-    c = colors[-1]
-    click(c[2], c[3], dur=0.5); time.sleep(1.0); mark("palette"); shot("palette"); dump("palette")
-    g = find(("ListItem", "MenuItem", "Button", "CheckBox", "RadioButton", "DataItem"), r"(Verde$|Green$|Verde |Green )")
-    click(g[2], g[3]); time.sleep(1.0); mark("green"); shot("green")
-    time.sleep(2.0); mark("preview_end")
-    ok = find(("Button",), r"OK$")
-    click(ok[2], ok[3]); time.sleep(1.5); mark("result"); shot("result")
-except Exception as ex:
-    print("ERROR", ex, flush=True); shot("error"); dump("error")
+mark("start")
+
+def menu():
+    click(120, 192, right=True, dur=0.9); time.sleep(0.9); mark("menu"); shot("menu")
+    p = xy(("MenuItem",), r"(Formatta celle|Format Cells)", (201, 517))
+    click(*p, dur=0.8); time.sleep(1.8)
+    if not any(e[0] == "ListItem" and re.match(r"(Effetti|Font Eff)", e[1]) for e in elements()):
+        keyboard.send_keys("{ESC}"); time.sleep(0.5); keyboard.send_keys("^1"); time.sleep(2.5); print("fallback ctrl+1")
+
+step_("dialog", menu); dump("dialog")
+
+def tab():
+    click(*xy(("ListItem",), r"(Effetti carattere|Font Effects)", (385, 201))); time.sleep(1.0)
+
+step_("effects", tab); dump("effects")
+pos = {}
+def measure():
+    for i, (k, fb) in enumerate((("over", (633, 218)), ("strike", (633, 250)), ("under", (633, 283)))):
+        pos[k] = xy(("ComboBox",), r".*", fb, lambda e: e[4] > 450 and e[1] != "A1", i)
+    pos["color"] = xy(("MenuItem", "Button", "SplitButton"), r"(Automatic)", (789, pos["under"][1]), lambda e: e[4] > 650 and abs(e[3] - pos["under"][1]) < 20)
+    print(pos, flush=True)
+
+step_("measure", measure)
+for name, key, n in (("strike1", "strike", 1), ("strike2", "strike", 2), ("strikeX", "strike", 6), ("strike0", "strike", 0),
+                     ("over1", "over", 1), ("over2", "over", 2), ("over0", "over", 0),
+                     ("under1", "under", 1), ("under3", "under", 4), ("underDouble", "under", 2)):
+    step_(name, lambda: choose(pos[key], n))
+
+def green():
+    click(*pos["color"], dur=0.6); time.sleep(1.2); shot("palette"); dump("palette")
+    click(*green_point(), dur=0.7); time.sleep(1.2)
+
+step_("green", green)
+time.sleep(2.0); mark("preview_end")
+
+def ok():
+    click(*xy(("Button",), r"OK$", (912, 606))); time.sleep(1.8)
+
+step_("result", ok)
 time.sleep(1.0); stop.set(); rec.join()
 json.dump({"steps": steps, "clicks": [[round(t - T0, 2), x, y, r] for t, x, y, r in clicks]}, open("out/steps.json", "w"))
