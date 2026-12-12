@@ -202,7 +202,7 @@ atexit.register(lambda: (stop.set(), rec.join(30)))
 mark("start")
 
 def apri():
-    click(120, 192, right=True, dur=0.6); time.sleep(0.9); shot("menu"); dump("menu")
+    click(48, 192, right=True, dur=0.6); time.sleep(0.9); shot("menu"); dump("menu")
     click(*xy(("MenuItem",), r"(Formatta celle|Format Cells)", (201, 517)), dur=0.5); time.sleep(2.5)
 step_("dialog", apri)
 def bordi():
@@ -211,6 +211,12 @@ step_("bordi", bordi)
 def protezione():
     click(*xy(("ListItem", "TabItem"), r"(Protezione celle|Cell Protection)$", (385, 360))); time.sleep(1.8); dump("protezione")
 step_("protezione", protezione)
+def allineamento():
+    click(*xy(("ListItem", "TabItem"), r"(Allineamento|Alignment)$", (385, 260))); time.sleep(1.8); dump("allineamento")
+step_("allineamento", allineamento)
+def carattere():
+    click(*xy(("ListItem", "TabItem"), r"(Carattere|Font)$", (385, 172))); time.sleep(1.8); dump("carattere")
+step_("carattere", carattere)
 def strumenti():
     keyboard.send_keys("{ESC}"); time.sleep(1.2)
     click(*xy(("MenuItem",), r"(Strumenti|Tools)$", (420, 35))); time.sleep(1.2); dump("strumenti")
