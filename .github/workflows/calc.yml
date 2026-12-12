@@ -11,7 +11,7 @@ jobs:
       - name: tools
         shell: powershell
         run: |
-          choco install libreoffice-fresh -y --no-progress | Select-Object -Last 3
+          choco install libreoffice-fresh -y --no-progress --install-arguments="ADDLOCAL=ALL" | Select-Object -Last 3
           pip install --quiet pywinauto imageio-ffmpeg pillow
       - name: record
         shell: powershell
