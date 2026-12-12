@@ -15,15 +15,39 @@ jobs:
           pip install --quiet pywinauto imageio-ffmpeg pillow numpy
           python -c "import numpy, PIL.ImageGrab, pywinauto, imageio_ffmpeg; print('imports ok', imageio_ffmpeg.get_ffmpeg_exe())"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-      - name: record
+      - name: record3
+        if: always()
         shell: powershell
-        timeout-minutes: 10
+        timeout-minutes: 8
         env:
           PYTHONIOENCODING: utf-8
-        run: python calc/explore.py
+        run: |
+          python calc/rec3.py
+          $rc = $LASTEXITCODE
+          Get-Process soffice* -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 5
+          Rename-Item out out3
+          Remove-Item -Recurse -Force work
+          exit $rc
+      - name: record4
+        if: always()
+        shell: powershell
+        timeout-minutes: 8
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python calc/rec4.py
+          $rc = $LASTEXITCODE
+          Get-Process soffice* -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 5
+          Rename-Item out out4
+          Remove-Item -Recurse -Force work
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: out
-          path: out/
+          path: |
+            out3/
+            out4/
           retention-days: 2
