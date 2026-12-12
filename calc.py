@@ -152,7 +152,7 @@ def esegui(a, v):
     if a == "clic destro":
         vista[0] = FOGLIO; click(90, 192, right=True, dur=0.9); time.sleep(1.2)
     elif a == "formatta celle":
-        voce(r"(Formatta celle|Format Cells)", (170, 500)); time.sleep(2.0)
+        voce(r"(Formatta celle|Format Cells)", (170, 516)); time.sleep(2.0)
         if not dialogo_aperto():
             keyboard.send_keys("{ESC}"); time.sleep(0.5); keyboard.send_keys("^1"); time.sleep(2.5)
         if not dialogo_aperto():
@@ -205,6 +205,12 @@ def esegui(a, v):
 
 SOFFICE = r"C:\Program Files\LibreOffice\program\soffice.exe"
 
+def chiudi_avvisi():
+    for titolo in ("System Properties", "Performance Options"):
+        h = u.FindWindowW(None, titolo)
+        if h:
+            u.PostMessageW(h, 0x10, 0, 0); scrivi_log("chiuso", titolo); time.sleep(0.8)
+
 def scena(s):
     global T0
     n = s["scena"]; passi = s["passi"]
@@ -215,6 +221,9 @@ def scena(s):
     subprocess.Popen([SOFFICE, "-env:UserInstallation=" + (work / "profile").as_uri(), "--nologo", "--norestore", "--calc", str(work / "test.fods")])
     time.sleep(25)
     u.ShowWindow(u.GetForegroundWindow(), 3); time.sleep(2)
+    chiudi_avvisi()
+    elements(); time.sleep(2); elements()                       # sveglia l'accessibilita' di LibreOffice: senza, i menu non si trovano
+    keyboard.send_keys("{F10}{ESC}"); time.sleep(1); chiudi_avvisi(); keyboard.send_keys("^{HOME}"); time.sleep(0.5)
     u.SetCursorPos(400, 400); clicks.clear(); stop.clear(); vista[0] = FOGLIO
     T0 = time.time(); th = threading.Thread(target=registratore, args=("finale/scena_%02d.mp4" % n,)); th.start()
     tempi = {}
