@@ -250,7 +250,7 @@ def protezione():
     scheda("Protezione celle", (330, 361)); aspetta(0.8); voce_menu(r"Protetta$", (437, 181)); aspetta(1.6)
 step_("protection", protezione)
 def ok():
-    click(968, 606, dur=0.6); aspetta(1.5)
+    click(968, 606, dur=0.6); aspetta(0.8); keyboard.send_keys("{DOWN 3}{RIGHT}"); aspetta(1.6)   # selection away: the border shows
 step_("result", ok)
 def strumenti():
     voce_menu(r"Strumenti$", (435, 35)); aspetta(1.2); mark("tools"); shot("tools")
