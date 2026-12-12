@@ -12,7 +12,9 @@ jobs:
         shell: powershell
         run: |
           choco install libreoffice-fresh -y --no-progress --install-arguments="ADDLOCAL=ALL" | Select-Object -Last 3
-          pip install --quiet pywinauto imageio-ffmpeg pillow
+          pip install --quiet pywinauto imageio-ffmpeg pillow numpy
+          python -c "import numpy, PIL.ImageGrab, pywinauto, imageio_ffmpeg; print('imports ok', imageio_ffmpeg.get_ffmpeg_exe())"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: record
         shell: powershell
         timeout-minutes: 10

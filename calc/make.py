@@ -11,7 +11,7 @@ def sheet(path):
          '<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views"><config:config-item-map-entry>'
          '<config:config-item config:name="ViewId" config:type="string">view1</config:config-item><config:config-item config:name="ZoomType" config:type="short">0</config:config-item>'
          '<config:config-item config:name="ZoomValue" config:type="int">200</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings>'
-         '<office:automatic-styles><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style>'
+         '<office:automatic-styles><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="5cm"/></style:style>'
          '<style:style style:name="c" style:family="table-cell"><style:text-properties fo:font-size="22pt"/></style:style></office:automatic-styles>'
          '<office:body><office:spreadsheet><table:table table:name="Sheet1"><table:table-column table:style-name="co" table:number-columns-repeated="6"/>'
          '<table:table-row>%s%s</table:table-row></table:table></office:spreadsheet></office:body></office:document>') % (NS, cell("Anna Smith"), cell("1250", 1250))

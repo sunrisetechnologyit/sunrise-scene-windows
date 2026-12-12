@@ -20,7 +20,6 @@ os.makedirs("out", exist_ok=True)
 work = pathlib.Path("work").resolve(); work.mkdir(exist_ok=True)
 make.sheet(str(work / "test.fods")); make.profile(str(work / "profile"))
 soffice = r"C:\Program Files\LibreOffice\program\soffice.exe"
-import shutil; shutil.copytree
 subprocess.run('powershell -c "(New-Object -ComObject Shell.Application).MinimizeAll()"', shell=True)
 subprocess.Popen([soffice, "-env:UserInstallation=" + (work / "profile").as_uri(), "--nologo", "--norestore", "--calc", str(work / "test.fods")])
 time.sleep(25)
@@ -70,6 +69,8 @@ def recorder():
                             "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", "out/demo.mp4"], stdin=subprocess.PIPE)
     T0 = time.time(); n = 0
     while not stop.is_set():
+        if n % 30 == 0:
+            close_popups()
         im = ImageGrab.grab().convert("RGB"); now = time.time(); x, y = cur()
         d = ImageDraw.Draw(im, "RGBA")
         for tc, cx, cy, right in clicks:
@@ -116,33 +117,42 @@ def find(types, pattern, els=None):
             return e
     raise RuntimeError("not found: %s %s" % (types, pattern))
 
-def pick(label, combo, index):
-    """open a drop-down and click the entry number <index>"""
-    click(combo[2] , combo[3], dur=0.4)
-    items = sorted([e for e in elements() if e[0] in ("ListItem", "MenuItem") and e[4] >= combo[4] - 30 and e[4] <= combo[6] and abs(e[3] - combo[3]) > 10 and e[1] and e[6] - e[4] < 320], key=lambda e: e[3])
-    print(label, [e[1] for e in items], flush=True)
-    it = items[index]
-    click(it[2], it[3], dur=0.35); time.sleep(0.5); mark(label); shot(label); time.sleep(0.4)
-
-
 import numpy as np
 
-def green_point():
+def grab(box=None):
     a = np.asarray(ImageGrab.grab().convert("RGB")).astype(int)
+    return a if box is None else a[box[1]:box[3], box[0]:box[2]]
+
+def changed(a, b):
+    """pixels that differ between two captures"""
+    return int((np.abs(a - b).max(axis=2) > 40).sum())
+
+def green_mask():
+    a = grab()
     m = (np.abs(a[..., 0] - 0) < 14) & (np.abs(a[..., 1] - 169) < 14) & (np.abs(a[..., 2] - 51) < 14)
-    m[:180] = False; m[:, :380] = False
-    ys, xs = np.nonzero(m)
+    m[:180] = False; m[720:] = False; m[:, :380] = False
+    return m
+
+def green_point(before):
+    ys, xs = np.nonzero(green_mask() & ~before)
     if len(ys) == 0:
         raise RuntimeError("green swatch not found")
     y0, x0 = ys[0], xs[0]
     near = (np.abs(ys - y0) < 14) & (np.abs(xs - x0) < 14)
     return int(xs[near].mean()), int(ys[near].mean())
 
+errors, ref = [], {}
+
+def check_dialog():
+    """the dialog title bar must still be there: if not, stop at once"""
+    if "title" in ref and changed(grab(ref["box"]), ref["title"]) > 600:
+        raise SystemExit("the dialog is gone")
+
 def step_(name, fn):
     try:
         fn(); mark(name); shot(name)
     except Exception as ex:
-        print("ERROR", name, ex, flush=True); shot("error_" + name); dump("error_" + name)
+        print("ERROR", name, ex, flush=True); errors.append("%s: %s" % (name, ex)); shot("error_" + name); dump("error_" + name)
 
 def xy(types, pattern, fallback, cond=lambda e: True, pick_i=0):
     """centre of a control, or the position measured on run 1"""
@@ -159,13 +169,26 @@ def close_popups():
         if h:
             u.PostMessageW(h, 0x10, 0, 0); print("closed", title); time.sleep(0.8)
 
-def choose(pos, downs):
-    """open the drop-down with the mouse, then walk the list so every style is visible"""
-    click(*pos, dur=0.4); time.sleep(0.5)
+def choose(box, downs, must_change):
+    """open the drop-down on its arrow and walk the list; ENTER only if the list is really open"""
+    l, t, r, b = box
+    below = (l, b + 4, r, min(718, b + 90))
+    closed = grab(below); preview = grab(PREVIEW)
+    click(r - 11, (t + b) // 2, dur=0.4); time.sleep(0.6)
+    opened = changed(grab(below), closed) > 400
     keyboard.send_keys("{UP 20}"); time.sleep(0.2)
     for _ in range(downs):
         keyboard.send_keys("{DOWN}"); time.sleep(0.28)
-    time.sleep(0.4); keyboard.send_keys("{ENTER}"); time.sleep(0.7)
+    time.sleep(0.4)
+    if opened:
+        keyboard.send_keys("{ENTER}")
+    time.sleep(0.8); check_dialog()
+    seen = changed(grab(PREVIEW), preview)
+    print("list open", opened, "preview changed", seen, flush=True)
+    if not opened:
+        raise RuntimeError("drop-down did not open")
+    if must_change and seen < 30:
+        raise RuntimeError("the preview did not change")
 
 close_popups()
 w = u.GetForegroundWindow()
@@ -173,7 +196,9 @@ elements(); time.sleep(2); elements()                       # wake up LibreOffic
 keyboard.send_keys("{F10}{ESC}"); time.sleep(1); close_popups()
 keyboard.send_keys("^{HOME}"); time.sleep(0.5); shot("before")
 
-rec = threading.Thread(target=recorder); u.SetCursorPos(700, 450); rec.start(); time.sleep(1.2)
+rec = threading.Thread(target=recorder, daemon=True); u.SetCursorPos(700, 450); rec.start(); time.sleep(1.2)
+import atexit
+atexit.register(lambda: (stop.set(), rec.join(30)))
 mark("start")
 
 def menu():
@@ -190,21 +215,38 @@ def tab():
 
 step_("effects", tab); dump("effects")
 pos = {}
+PREVIEW = (480, 490, 1028, 564)
 def measure():
-    for i, (k, fb) in enumerate((("over", (633, 218)), ("strike", (633, 250)), ("under", (633, 283)))):
-        pos[k] = xy(("ComboBox",), r".*", fb, lambda e: e[4] > 450 and e[1] != "A1", i)
-    pos["color"] = xy(("MenuItem", "Button", "SplitButton"), r"(Automatic)", (789, pos["under"][1]), lambda e: e[4] > 650 and abs(e[3] - pos["under"][1]) < 20)
-    print(pos, flush=True)
+    global PREVIEW
+    els = elements()
+    combos = sorted([e for e in els if e[0] == "ComboBox" and e[4] > 450 and e[1] != "A1"], key=lambda e: e[3])
+    fb = ((569, 203, 697, 233), (569, 239, 697, 262), (569, 268, 697, 298))
+    ok3 = len(combos) >= 3 and combos[2][3] - combos[0][3] < 120
+    for i, k in enumerate(("over", "strike", "under")):
+        pos[k] = (combos[i][4], combos[i][5], combos[i][6], combos[i][7]) if ok3 else fb[i]
+    y = (pos["under"][1] + pos["under"][3]) // 2
+    colors = [e for e in els if e[0] in ("MenuItem", "Button", "SplitButton") and re.match("Automatic", e[1]) and e[4] > 650 and abs(e[3] - y) < 20]
+    pos["color"] = (colors[0][2], colors[0][3]) if colors else (789, y)
+    pv = [e for e in els if re.match("(Anteprima|Preview)$", e[1]) and e[5] > 420]
+    if pv:
+        PREVIEW = (pv[0][4] + 4, pv[0][5] + 3, pv[0][6] - 4, pv[0][7] - 3)
+    d = [e for e in els if e[0] == "Window" and re.match("(Formatta celle|Format Cells)", e[1])]
+    l, t = (d[0][4], d[0][5]) if d else (298, 78)
+    ref["box"] = (l + 5, t + 3, l + 170, t + 28); ref["title"] = grab(ref["box"])
+    print(pos, PREVIEW, ref["box"], flush=True)
 
 step_("measure", measure)
-for name, key, n in (("strike1", "strike", 1), ("strike2", "strike", 2), ("strikeX", "strike", 6), ("strike0", "strike", 0),
-                     ("over1", "over", 1), ("over2", "over", 2), ("over0", "over", 0),
-                     ("under1", "under", 1), ("under3", "under", 4), ("underDouble", "under", 2)):
-    step_(name, lambda: choose(pos[key], n))
+for name, key, n, must in (("strike1", "strike", 1, True), ("strike2", "strike", 2, True), ("strikeX", "strike", 5, True), ("strike0", "strike", 0, True),
+                           ("over1", "over", 1, True), ("over2", "over", 2, True), ("over0", "over", 0, True),
+                           ("under1", "under", 1, True), ("under3", "under", 4, True), ("underDouble", "under", 2, True)):
+    step_(name, lambda: choose(pos[key], n, must))
 
 def green():
+    before = green_mask(); preview = grab(PREVIEW)
     click(*pos["color"], dur=0.6); time.sleep(1.2); shot("palette"); dump("palette")
-    click(*green_point(), dur=0.7); time.sleep(1.2)
+    click(*green_point(before), dur=0.7); time.sleep(1.2); check_dialog()
+    if changed(grab(PREVIEW), preview) < 30:
+        raise RuntimeError("the preview did not turn green")
 
 step_("green", green)
 time.sleep(2.0); mark("preview_end")
@@ -214,4 +256,6 @@ def ok():
 
 step_("result", ok)
 time.sleep(1.0); stop.set(); rec.join()
-json.dump({"steps": steps, "clicks": [[round(t - T0, 2), x, y, r] for t, x, y, r in clicks]}, open("out/steps.json", "w"))
+json.dump({"steps": steps, "errors": errors, "clicks": [[round(t - T0, 2), x, y, r] for t, x, y, r in clicks]}, open("out/steps.json", "w"))
+print("errors", errors, flush=True)
+sys.exit(1 if errors else 0)
