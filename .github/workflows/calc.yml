@@ -20,7 +20,7 @@ jobs:
         timeout-minutes: 10
         env:
           PYTHONIOENCODING: utf-8
-        run: python calc/rec.py
+        run: python calc/explore.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
