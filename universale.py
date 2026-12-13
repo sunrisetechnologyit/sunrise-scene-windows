@@ -33,7 +33,7 @@ PIANO = 1.25                 # utente 2026-12-13: 'i passaggi un pochino piu' le
 _dormi = time.sleep
 time.sleep = lambda s: _dormi(s * PIANO)
 ARROW = [(0, 0), (0, 25), (6, 19), (11, 29), (15, 27), (10, 17), (18, 17)]
-INTERO = (0, 0, 1366, 768)
+INTERO = (43, 0, 1323, 720)          # mai la barra delle applicazioni nel video
 clicks, stop, pausa, vista, griglia = [], threading.Event(), threading.Event(), [INTERO], []
 base_vista = [INTERO]
 T0 = 0.0
@@ -65,7 +65,7 @@ def rif(testo):
 
 
 def foglio(path, celle, zoom, colori=None):
-    righe = max([r for _, r in celle] + [r for _, r in (colori or {})] + [0]) + 1
+    righe = max([r for _, r in celle] + [r for _, r in (colori or {})] + [13]) + 1
     colonne = max([c for c, _ in celle] + [5]) + 1
     stili = "".join('<style:style style:name="k%d" style:family="table-cell"><style:table-cell-properties fo:background-color="%s"/></style:style>' % (i, v)
                     for i, v in enumerate((colori or {}).values()))
@@ -87,6 +87,7 @@ def foglio(path, celle, zoom, colori=None):
          '<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views"><config:config-item-map-entry>'
          '<config:config-item config:name="ViewId" config:type="string">view1</config:config-item><config:config-item config:name="ZoomType" config:type="short">0</config:config-item>'
          '<config:config-item config:name="ZoomValue" config:type="int">%d</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings>'
+         '<office:styles><style:default-style style:family="table-cell"><style:text-properties fo:font-size="18pt"/></style:default-style></office:styles>'
          '<office:automatic-styles><number:percentage-style style:name="N11"><number:number number:decimal-places="0" number:min-integer-digits="1"/><number:text>%%</number:text></number:percentage-style>'
          '<style:style style:name="pc" style:family="table-cell" style:data-style-name="N11"><style:text-properties fo:font-size="18pt"/></style:style>'
          '<style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="3.2cm"/></style:style>'
@@ -200,13 +201,13 @@ def punto(bersaglio):
     return e[2], e[3]
 
 
-def inquadra(box):
+def inquadra(box, margine=1.25):
     """Allarga il riquadro a 16:9 (con un margine) restando nello schermo."""
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    w = max((x1 - x0) * 1.25, (y1 - y0) * 1.25 * 16 / 9, 520)
-    w = min(w, 1366); h = w * 9 / 16
-    x = min(max(cx - w / 2, 0), 1366 - w); y = min(max(cy - h / 2, 0), 768 - h)
+    w = max((x1 - x0) * margine, (y1 - y0) * margine * 16 / 9, 520)
+    w = min(w, 1280); h = w * 9 / 16
+    x = min(max(cx - w / 2, 0), 1366 - w); y = min(max(cy - h / 2, 0), 728 - h)
     return (x, y, x + w, y + h)
 
 
@@ -237,6 +238,8 @@ def esegui(a, v):
     elif a == "trascina":
         da, _, al = v.partition(">")
         x0, y0 = punto(da); x1, y1 = punto(al)
+        if da.strip().lower().startswith("maniglia ") and rif(al):
+            y1 = int(rett_cella(*rif(al))[3]) - 4
         move(x0, y0); mouse.press(coords=(x0, y0)); move(x1, y1, 1.0); mouse.release(coords=(x1, y1)); time.sleep(0.6)
     elif a == "scrivi":
         for c in v:
@@ -254,8 +257,11 @@ def esegui(a, v):
             vista[0] = base_vista[0]
         elif ">" in v:
             da, _, al = v.partition(">")
-            a0, a1 = rett_cella(*rif(da)), rett_cella(*rif(al))
-            vista[0] = inquadra((a0[0], a0[1], a1[2], a1[3]))
+            if rif(da):
+                a0, a1 = rett_cella(*rif(da)), rett_cella(*rif(al))
+                vista[0] = inquadra((a0[0], a0[1], a1[2], a1[3]))
+            else:                                       # due punti 'x,y>x,y'
+                vista[0] = inquadra(punto(da) + punto(al), 1.0)
         else:
             e = cerca(v); vista[0] = inquadra(e[4:8])
         time.sleep(1.0)
@@ -303,7 +309,7 @@ def calibra(work, zoom):
     a, b = box((255, 0, 255)), box((0, 255, 255))
     griglia[:] = [(float(a[0]), float(a[1]), float(b[0] - a[0]), float(b[1] - a[1]))]
     scrivi_log("griglia", griglia[0])
-    chiudi_tutto()
+    subprocess.run("taskkill /F /IM soffice.bin /IM soffice.exe", shell=True, capture_output=True); time.sleep(5)
 
 
 APERTE = {}          # nome -> (finestra, griglia, inquadratura): i programmi di una scena si aprono TUTTI prima di registrare
@@ -311,7 +317,10 @@ APERTE = {}          # nome -> (finestra, griglia, inquadratura): i programmi di
 
 def passa(cosa):
     h, g, b = APERTE[cosa.strip().lower()]
-    u.ShowWindow(h, 3); u.SetForegroundWindow(h); time.sleep(1.2)
+    for altro, _, _ in APERTE.values():
+        if altro != h:
+            u.ShowWindow(altro, 6)
+    u.ShowWindow(h, 6); u.ShowWindow(h, 3); u.SetForegroundWindow(h); time.sleep(1.2)
     griglia[:] = g; base_vista[0] = b; vista[0] = b
 
 
@@ -337,7 +346,7 @@ def prepara_calc(s, work, dati):
         keyboard.send_keys(letterale(v) + "{ENTER}", with_spaces=True); time.sleep(0.4)
     keyboard.send_keys("^{HOME}"); time.sleep(0.4)
     x0, y0, w, h = griglia[0]
-    return inquadra((0, max(0, y0 - 110), x0 + colonne * w, y0 + min(12, max(righe + 1, 8)) * h))
+    return inquadra((0, max(0, y0 - 110), x0 + colonne * w, y0 + min(12, max(righe + 1, 8)) * h), 1.04)
 
 
 def apri_uno(cosa, s, work, dati):
