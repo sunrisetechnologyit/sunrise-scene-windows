@@ -65,6 +65,7 @@ ARROW = [(0, 0), (0, 25), (6, 19), (11, 29), (15, 27), (10, 17), (18, 17)]
 FOGLIO, DIALOGO = (0, 110, 832, 578), (181, 78, 1184, 642)          # inquadrature 16:9: foglio con menu / finestra di dialogo
 clicks, stop, vista = [], threading.Event(), [FOGLIO]
 T0 = 0.0
+pausa = threading.Event()             # alzata mentre si cercano le voci: li' non succede nulla e non si registra
 
 def cur():
     p = wintypes.POINT(); u.GetCursorPos(ctypes.byref(p)); return p.x, p.y
@@ -74,6 +75,8 @@ def registratore(uscita):
                             "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p", uscita], stdin=subprocess.PIPE)
     n, box = 0, list(vista[0])
     while not stop.is_set():
+        if pausa.is_set():
+            _dormi(0.02); continue
         im = ImageGrab.grab().convert("RGB"); now = time.time(); x, y = cur()
         d = ImageDraw.Draw(im, "RGBA")
         for tc, cx, cy in clicks:
@@ -101,6 +104,14 @@ def click(x, y, right=False, dur=0.6):
     (mouse.right_click if right else mouse.click)(coords=(x, y)); time.sleep(0.5)
 
 def elements():
+    global T0
+    t = time.time(); pausa.set()
+    try:
+        return _elementi()
+    finally:
+        T0 += time.time() - t; pausa.clear()          # l'attesa sparisce dalla registrazione e dai tempi dei passi
+
+def _elementi():
     out = []
     for w in Desktop(backend="uia").windows():
         try:
