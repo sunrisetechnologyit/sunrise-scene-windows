@@ -232,8 +232,8 @@ step_("tab_align", lambda: scheda("Allineamento", (330, 233)))
 for nome, n in (("left", 1), ("center", 2), ("right", 3), ("justify", 4), ("default", 0)):
     step_(nome, allinea(n))
 def capo():
-    voce_menu(r"Ritorno a capo automatico", (426, 373)); aspetta(1.2); mark("wrap_on")
-    voce_menu(r"Ritorno a capo automatico", (426, 373)); aspetta(0.8)
+    click(426, 373, dur=0.6); aspetta(1.2); mark("wrap_on")
+    click(426, 373, dur=0.6); aspetta(0.8)
 step_("wrap", capo)
 def ruota():
     click(575, 292, dur=0.7); keyboard.send_keys("^a"); aspetta(0.2); keyboard.send_keys("90{TAB}"); aspetta(1.6)
