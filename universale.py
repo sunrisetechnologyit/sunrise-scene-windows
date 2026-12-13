@@ -207,7 +207,7 @@ def inquadra(box, margine=1.25):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     w = max((x1 - x0) * margine, (y1 - y0) * margine * 16 / 9, 520)
     w = min(w, 1280); h = w * 9 / 16
-    x = min(max(cx - w / 2, 0), 1366 - w); y = min(max(cy - h / 2, 0), 728 - h)
+    x = min(max(cx - w / 2, 0), 1366 - w); y = min(max(cy - h / 2, 0), 720 - h)
     return (x, y, x + w, y + h)
 
 
@@ -389,6 +389,15 @@ def scena(s):
         scrivi_log("AZIONE NON RIUSCITA scena %d (apertura): %s" % (n, ex)); chiudi_tutto()
         return
     u.SetCursorPos(600, 500); clicks.clear(); stop.clear()
+    if passi:                                   # zoom scritti prima della prima azione: la finestra PARTE gia' ingrandita
+        for x in [x for x in passi[0] if x["a"] != "dati"]:
+            if x["a"] != "zoom":
+                break
+            try:
+                esegui("zoom", x["v"]); passi[0].remove(x)
+            except Exception as ex:
+                scrivi_log("zoom iniziale non riuscito:", ex)
+                break
     T0 = time.time(); th = threading.Thread(target=registratore, args=("finale/scena_%02d.mp4" % n,)); th.start()
     try:
         time.sleep(0.8)
