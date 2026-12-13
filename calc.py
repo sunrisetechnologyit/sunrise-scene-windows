@@ -134,7 +134,7 @@ def find(types, pattern, els=None):
 def voce(pat, fb, tipi=("MenuItem", "CheckBox", "ListItem", "Button")):
     try:
         e = find(tipi, pat)
-        click(e[2], e[3])
+        click(e[4] + 9 if e[0] == "CheckBox" else e[2], e[3])     # casella: si clicca il quadratino, il centro puo' cadere oltre la scritta
     except RuntimeError as ex:
         scrivi_log("uso la posizione nota:", ex); click(*fb)
 
