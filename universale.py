@@ -87,7 +87,6 @@ def foglio(path, celle, zoom, colori=None):
          '<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views"><config:config-item-map-entry>'
          '<config:config-item config:name="ViewId" config:type="string">view1</config:config-item><config:config-item config:name="ZoomType" config:type="short">0</config:config-item>'
          '<config:config-item config:name="ZoomValue" config:type="int">%d</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings>'
-         '<office:styles><style:default-style style:family="table-cell"><style:text-properties fo:font-size="18pt"/></style:default-style></office:styles>'
          '<office:automatic-styles><number:percentage-style style:name="N11"><number:number number:decimal-places="0" number:min-integer-digits="1"/><number:text>%%</number:text></number:percentage-style>'
          '<style:style style:name="pc" style:family="table-cell" style:data-style-name="N11"><style:text-properties fo:font-size="18pt"/></style:style>'
          '<style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="3.2cm"/></style:style>'
@@ -173,7 +172,8 @@ def cerca(nome):
         for alt in nome.split("|"):
             v = alt.strip().lower()
             for e in els:
-                if e[1] and e[0] != "Window" and prova(e[1].strip().lower(), v):
+                if e[1] and e[0] != "Window" and e[2] > 0 and 30 < e[3] < 730 and prova(e[1].strip().lower(), v):
+                    scrivi_log("trovato", alt.strip(), e[:4])
                     return e
     visti = sorted({"%s:%s" % (e[0], e[1][:40]) for e in els if e[1]})
     raise RuntimeError("nome non trovato '%s'. Visibili: %s" % (nome, "; ".join(visti)[:2500]))
@@ -243,7 +243,7 @@ def esegui(a, v):
         move(x0, y0); mouse.press(coords=(x0, y0)); move(x1, y1, 1.0); mouse.release(coords=(x1, y1)); time.sleep(0.6)
     elif a == "scrivi":
         for c in v:
-            keyboard.send_keys(letterale(c), with_spaces=True); time.sleep(0.09)
+            keyboard.send_keys(letterale(c), with_spaces=True); time.sleep(0.09 if len(v) <= 40 else 0.035)
         time.sleep(0.6)
     elif a == "tasti":
         sequenza, volte = tasto(v)
@@ -352,7 +352,7 @@ def prepara_calc(s, work, dati):
 def apri_uno(cosa, s, work, dati):
     griglia[:] = []
     if cosa.startswith("http"):
-        subprocess.Popen([EDGE, "--app=" + cosa, "--no-first-run", "--force-renderer-accessibility", "--user-data-dir=" + str(work / "edge"), "--start-maximized"])
+        subprocess.Popen([EDGE, "--app=" + cosa, "--no-first-run", "--disable-notifications", "--force-renderer-accessibility", "--user-data-dir=" + str(work / "edge"), "--start-maximized"])
         time.sleep(20); b = INTERO
     elif cosa == "calc":
         b = prepara_calc(s, work, dati)
