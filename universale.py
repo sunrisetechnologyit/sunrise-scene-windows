@@ -4,8 +4,11 @@ Utente 2026-12-13: dirige l'agente con pochi comandi generici, mai un comando nu
 Ingresso: AZIONI = base64 di [{"scena": n, "apri": "calc|writer|impress|https://...", "passi": [[{"a": azione, "v": argomento}]]}].
 Azioni: dati (contenuto all'apertura: 'A1=Rent, E2=250'), clicca, doppio, destro, indica (bersaglio = cella 'E2', punto 'x,y' o nome di pulsante/menu/campo), trascina 'A1>C3',
 scrivi (testo o formula), tasti (invio, canc, esc, tab, ctrl+c ...), zoom ('A1>D6', un nome, oppure 'tutto'), attendi (secondi).
-Uscita in finale/: scena_NN.mp4 (16:9), scena_NN.passi.json, scena_NN.fine.png (ultimo schermo), log.txt (se un nome non si trova: elenco dei nomi visibili, l'agente corregge)."""
-import base64, ctypes, json, os, pathlib, re, subprocess, sys, threading, time
+Uscita in finale/: scena_NN.mp4 (16:9), scena_NN.passi.json, scena_NN.fine.png (ultimo schermo), log.txt (se un nome non si trova: elenco dei nomi visibili, l'agente corregge).
+DOCUMENTO VERO (2026-12-14): la scena puo' portare "documento" (base64 di un .ods) e "zoom"; "apri": "documento" lo apre (le scene dopo lo ritrovano com'e' stato
+lasciato). La griglia delle celle si legge dal file stesso (larghezze e altezze vere). Azioni: salva (Ctrl+S senza riprenderlo, poi rilegge la griglia), foglio: Nome
+(dopo aver cliccato la scheda), scritta: testo (etichetta grande in basso a destra). Il documento finito esce in finale/documento.ods."""
+import base64, ctypes, json, os, pathlib, re, shutil, subprocess, sys, threading, time
 from ctypes import wintypes
 u = ctypes.windll.user32
 u.SetProcessDPIAware()
@@ -21,7 +24,7 @@ u.EnumDisplaySettingsA(None, -1, ctypes.byref(dm))
 dm.w, dm.h, dm.dmFields = 1366, 768, 0x80000 | 0x100000
 print("resolution", u.ChangeDisplaySettingsA(ctypes.byref(dm), 0)); time.sleep(3)
 
-from PIL import Image, ImageDraw, ImageGrab
+from PIL import Image, ImageDraw, ImageFont, ImageGrab
 import imageio_ffmpeg
 from pywinauto import Desktop, keyboard, mouse
 os.makedirs("finale", exist_ok=True)
@@ -37,6 +40,11 @@ INTERO = (43, 0, 1323, 720)          # mai la barra delle applicazioni nel video
 clicks, stop, pausa, vista, griglia = [], threading.Event(), threading.Event(), [INTERO], []
 base_vista = [INTERO]
 T0 = 0.0
+DOC = pathlib.Path("documento.ods").resolve()
+FOGLI, FOGLIO, SCRITTE = {}, [None], []      # griglia vera per foglio: (larghezze cm, altezze cm)
+
+
+FONT_SCRITTA = ImageFont.truetype(r"C:\Windows\Fonts\segoeuib.ttf", 46)
 
 
 def scrivi_log(*a):
@@ -109,6 +117,31 @@ def profilo(dirp):
     open(os.path.join(dirp, "user", "registrymodifications.xcu"), "w", encoding="utf-8").write(x)
 
 
+def leggi_fogli(f):
+    """{foglio: (larghezze delle colonne in cm, altezze delle righe in cm)} dal .ods."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+    T, S = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}", "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+    with zipfile.ZipFile(f) as z:
+        radice = ET.fromstring(z.read("content.xml"))
+    cm = lambda t: float(re.match(r"[\d.]+", t).group()) * (2.54 if t.endswith("in") else 0.1 if t.endswith("mm") else 1)
+    stili = {}
+    for st in radice.iter(S + "style"):
+        for p in st:
+            for k, v in p.attrib.items():
+                if k.endswith("}column-width") or k.endswith("}row-height"):
+                    stili[st.get(S + "name")] = cm(v)
+    out = {}
+    for tab in radice.iter(T + "table"):
+        col, rig = [], []
+        for e in tab.iter(T + "table-column"):
+            col += [stili.get(e.get(T + "style-name"), 2.258)] * min(int(e.get(T + "number-columns-repeated", "1")), 60 - len(col))
+        for e in tab.iter(T + "table-row"):
+            rig += [stili.get(e.get(T + "style-name"), 0.452)] * max(0, min(int(e.get(T + "number-rows-repeated", "1")), 120 - len(rig)))
+        out[tab.get(T + "name")] = (col + [2.258] * (60 - len(col)), rig + [0.452] * (120 - len(rig)))
+    return out
+
+
 # ------------------------------------------------------------------ registrazione e mouse
 def cur():
     p = wintypes.POINT(); u.GetCursorPos(ctypes.byref(p)); return p.x, p.y
@@ -130,7 +163,19 @@ def registratore(uscita):
                 d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=(255, 140, 0, int(255 * (1 - a / 0.55))), width=5)
         d.polygon([(x + a, y + b) for a, b in ARROW], fill=(255, 255, 255, 255), outline=(0, 0, 0, 255))
         box = [b + (v - b) * 0.12 for b, v in zip(box, vista[0])]          # l'inquadratura scivola, mai a scatti
-        fr = im.crop(tuple(int(v) for v in box)).resize((1280, 720), Image.LANCZOS).tobytes()
+        quadro = im.crop(tuple(int(v) for v in box)).resize((1280, 720), Image.LANCZOS)
+        for t0s, testo in SCRITTE:                                      # etichetta in basso a destra: entra e sfuma
+            a = now - t0s
+            if 0 <= a < 3.6:
+                k = min(1.0, a / 0.25, (3.6 - a) / 0.5)
+                livello = Image.new("RGBA", quadro.size)
+                dd = ImageDraw.Draw(livello)
+                larg = dd.textlength(testo, font=FONT_SCRITTA)
+                x1, y1 = 1252, 648
+                dd.rounded_rectangle((x1 - larg - 56, y1 - 92, x1, y1), 22, fill=(18, 24, 44, int(232 * k)), outline=(255, 190, 40, int(255 * k)), width=4)
+                dd.text((x1 - 28 - larg / 2, y1 - 46), testo, font=FONT_SCRITTA, fill=(255, 255, 255, int(255 * k)), anchor="mm")
+                quadro = Image.alpha_composite(quadro.convert("RGBA"), livello).convert("RGB")
+        fr = quadro.tobytes()
         while n <= (now - T0) * FPS:
             enc.stdin.write(fr); n += 1
     enc.stdin.close(); enc.wait()
@@ -183,6 +228,10 @@ def rett_cella(c, r):
     if not griglia:
         raise RuntimeError("le celle si usano solo nei fogli di calcolo")
     x0, y0, w, h = griglia[0]
+    if FOGLIO[0] in FOGLI:                                # documento vero: w e h sono pixel per cm
+        col, rig = FOGLI[FOGLIO[0]]
+        xa, ya = x0 + sum(col[:c]) * w, y0 + sum(rig[:r]) * h
+        return (xa, ya, xa + col[c] * w, ya + rig[r] * h)
     return (x0 + c * w, y0 + r * h, x0 + (c + 1) * w, y0 + (r + 1) * h)
 
 
@@ -252,6 +301,18 @@ def esegui(a, v):
         time.sleep(0.6)
     elif a == "apri":
         passa(v)
+    elif a == "scritta":
+        SCRITTE.append((time.time(), v))
+    elif a == "foglio":
+        FOGLIO[0] = v.strip(); time.sleep(0.3)
+    elif a == "salva":
+        global T0
+        t = time.time(); pausa.set()
+        try:
+            keyboard.send_keys("^s"); _dormi(3.0)
+            FOGLI.update(leggi_fogli(DOC))
+        finally:
+            T0 += time.time() - t; pausa.clear()
     elif a == "zoom":
         if v.strip().lower() == "tutto":
             vista[0] = base_vista[0]
@@ -349,9 +410,25 @@ def prepara_calc(s, work, dati):
     return inquadra((0, max(0, y0 - 110), x0 + colonne * w, y0 + min(12, max(righe + 1, 8)) * h), 1.04)
 
 
+def prepara_documento(s, work):
+    zoom = int(s.get("zoom") or 130)
+    if s.get("documento"):
+        DOC.write_bytes(base64.b64decode(s["documento"]))
+    calibra(work, zoom)
+    x0, y0, w, h = griglia[0]
+    griglia[:] = [(x0, y0, w / 3.2, h / 0.85)]
+    FOGLI.clear(); FOGLI.update(leggi_fogli(DOC))
+    FOGLIO[0] = s.get("foglio") or next(iter(FOGLI))
+    lancia_office(work, ["--calc", str(DOC)])
+    return INTERO
+
+
 def apri_uno(cosa, s, work, dati):
     griglia[:] = []
-    if cosa.startswith("http"):
+    FOGLIO[0] = None
+    if cosa == "documento":
+        b = prepara_documento(s, work)
+    elif cosa.startswith("http"):
         subprocess.Popen([EDGE, "--app=" + cosa, "--no-first-run", "--disable-notifications", "--force-renderer-accessibility", "--user-data-dir=" + str(work / "edge"), "--start-maximized"])
         time.sleep(20); b = INTERO
     elif cosa == "calc":
@@ -388,7 +465,7 @@ def scena(s):
     except Exception as ex:
         scrivi_log("AZIONE NON RIUSCITA scena %d (apertura): %s" % (n, ex)); chiudi_tutto()
         return
-    u.SetCursorPos(600, 500); clicks.clear(); stop.clear()
+    u.SetCursorPos(600, 500); clicks.clear(); stop.clear(); SCRITTE.clear()
     if passi:                                   # zoom scritti prima della prima azione: la finestra PARTE gia' ingrandita
         for x in [x for x in passi[0] if x["a"] != "dati"]:
             if x["a"] != "zoom":
@@ -412,6 +489,8 @@ def scena(s):
         durata = round(time.time() - T0, 2); stop.set(); th.join()
         ImageGrab.grab().save("finale/scena_%02d.fine.png" % n)
         chiudi_tutto()
+        if DOC.exists():
+            shutil.copy(DOC, "finale/documento.ods")
     json.dump({"durata": durata, "passi": tempi, "dubbi": []}, open("finale/scena_%02d.passi.json" % n, "w"))
 
 
