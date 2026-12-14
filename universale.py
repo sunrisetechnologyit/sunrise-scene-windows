@@ -414,6 +414,7 @@ def prepara_documento(s, work):
     zoom = int(s.get("zoom") or 130)
     if s.get("documento"):
         DOC.write_bytes(base64.b64decode(s["documento"]))
+    (DOC.parent / (".~lock." + DOC.name + "#")).unlink(missing_ok=True)      # la scena prima e' stata chiusa di forza: il blocco resta
     calibra(work, zoom)
     x0, y0, w, h = griglia[0]
     griglia[:] = [(x0, y0, w / 3.2, h / 0.85)]
