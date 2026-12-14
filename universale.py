@@ -34,7 +34,7 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 FPS = 30
 PIANO = 1.25                 # utente 2026-12-13: 'i passaggi un pochino piu' lenti'
 _dormi = time.sleep
-time.sleep = lambda s: _dormi(s * PIANO)
+time.sleep = lambda s: _dormi(s * PIANO)      # PIANO si legge a ogni pausa: la dimostrazione finale usa 1.0
 ARROW = [(0, 0), (0, 25), (6, 19), (11, 29), (15, 27), (10, 17), (18, 17)]
 INTERO = (43, 0, 1323, 720)          # mai la barra delle applicazioni nel video
 clicks, stop, pausa, vista, griglia = [], threading.Event(), threading.Event(), [INTERO], []
@@ -421,7 +421,9 @@ def prepara_documento(s, work):
     FOGLI.clear(); FOGLI.update(leggi_fogli(DOC))
     FOGLIO[0] = s.get("foglio") or next(iter(FOGLI))
     lancia_office(work, ["--calc", str(DOC)])
-    return INTERO
+    global PIANO
+    PIANO = 1.0
+    return (0, 0, 1280, 720)                              # il foglio parte dal bordo sinistro: non si taglia la colonna A
 
 
 def apri_uno(cosa, s, work, dati):
