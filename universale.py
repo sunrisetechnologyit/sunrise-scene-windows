@@ -230,12 +230,16 @@ def rett_cella(c, r):
     x0, y0, w, h = griglia[0]
     if FOGLIO[0] in FOGLI:                                # documento vero: w e h sono pixel per cm
         col, rig = FOGLI[FOGLIO[0]]
-        xa, ya = x0 + sum(col[:c]) * w, y0 + sum(rig[:r]) * h
-        return (xa, ya, xa + col[c] * w, ya + rig[r] * h)
+        xa, ya = x0 + sum(round(v * w) for v in col[:c]), y0 + sum(round(v * h) for v in rig[:r])      # Calc arrotonda ogni colonna e riga ai pixel
+        return (xa, ya, xa + round(col[c] * w), ya + round(rig[r] * h))
     return (x0 + c * w, y0 + r * h, x0 + (c + 1) * w, y0 + (r + 1) * h)
 
 
 def punto(bersaglio):
+    accanto = re.fullmatch(r"\s*(.+?)\s*>>\s*(\d+)\s*", bersaglio)          # 'Gradi >> 40' = 40 pixel a destra di quel nome (il suo campo)
+    if accanto:
+        e = cerca(accanto.group(1))
+        return e[6] + int(accanto.group(2)), e[3]
     if bersaglio.strip().lower().startswith("maniglia "):          # quadratino in basso a destra della cella: si trascina per copiare la formula
         a = rett_cella(*rif(bersaglio.split()[1]))
         return int(a[2]) - 1, int(a[3]) - 1
@@ -422,7 +426,7 @@ def prepara_documento(s, work):
     FOGLIO[0] = s.get("foglio") or next(iter(FOGLI))
     lancia_office(work, ["--calc", str(DOC)])
     global PIANO
-    PIANO = 1.0
+    PIANO = 0.75
     return (0, 0, 1280, 720)                              # il foglio parte dal bordo sinistro: non si taglia la colonna A
 
 
