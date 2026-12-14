@@ -213,6 +213,9 @@ def elementi():
 def cerca(nome):
     """Il pulsante / menu / campo con quel nome: prima identico, poi che inizia cosi', poi che lo contiene. 'A|B' = nomi alternativi (italiano|inglese)."""
     els = elementi()
+    if re.match(r"(ComboBox|ListItem|Button|CheckBox|Edit):", nome):          # 'ComboBox:Barrato' = solo quel tipo di comando
+        tipo, nome = nome.split(":", 1)
+        els = [e for e in els if e[0] == tipo]
     for prova in (lambda n, v: n == v, lambda n, v: n.startswith(v), lambda n, v: v in n):
         for alt in nome.split("|"):
             v = alt.strip().lower()
@@ -236,6 +239,10 @@ def rett_cella(c, r):
 
 
 def punto(bersaglio):
+    riga = re.fullmatch(r"\s*bordo riga (\d+)(?: a ([\d.]+))?\s*", bersaglio)          # il bordo sotto l'intestazione di riga; 'a 2' = dove arriva se e' alta 2 cm
+    if riga:
+        a = rett_cella(0, int(riga.group(1)) - 1)
+        return int(a[0]) - 14, int(a[1] + float(riga.group(2)) * griglia[0][3]) if riga.group(2) else int(a[3]) - 1
     accanto = re.fullmatch(r"\s*(.+?)\s*>>\s*(\d+)\s*", bersaglio)          # 'Gradi >> 40' = 40 pixel a destra di quel nome (il suo campo)
     if accanto:
         e = cerca(accanto.group(1))
@@ -498,6 +505,7 @@ def scena(s):
         chiudi_tutto()
         if DOC.exists():
             shutil.copy(DOC, "finale/documento.ods")
+            shutil.copy(DOC, "finale/scena_%02d.ods" % n)      # per rifare solo da una scena in poi
     json.dump({"durata": durata, "passi": tempi, "dubbi": []}, open("finale/scena_%02d.passi.json" % n, "w"))
 
 
