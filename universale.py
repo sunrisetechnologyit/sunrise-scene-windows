@@ -224,7 +224,7 @@ def cerca(nome):
                     scrivi_log("trovato", alt.strip(), e[:4])
                     return e
     visti = sorted({"%s:%s" % (e[0], e[1][:40]) for e in els if e[1]})
-    raise RuntimeError("nome non trovato '%s'. Visibili: %s" % (nome, "; ".join(visti)[:2500]))
+    raise RuntimeError("nome non trovato '%s'. Visibili: %s" % (nome, "; ".join(visti)[:9000]))
 
 
 def rett_cella(c, r):
