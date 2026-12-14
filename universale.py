@@ -479,6 +479,8 @@ def scena(s):
     except Exception as ex:
         scrivi_log("AZIONE NON RIUSCITA scena %d (apertura): %s" % (n, ex)); chiudi_tutto()
         return
+    if (s.get("apri") or "") == "documento":
+        keyboard.send_keys("^{HOME}"); time.sleep(0.6)          # tutte le scene partono uguali: cella A1 e freccia nello stesso punto
     u.SetCursorPos(600, 500); clicks.clear(); stop.clear(); SCRITTE.clear()
     if passi:                                   # zoom scritti prima della prima azione: la finestra PARTE gia' ingrandita
         for x in [x for x in passi[0] if x["a"] != "dati"]:
@@ -496,7 +498,9 @@ def scena(s):
             tempi[str(i)] = round(time.time() - T0, 2); scrivi_log("scena", n, "passo", i, [x["a"] + ":" + x["v"] for x in passo])
             for x in passo:
                 esegui(x["a"], x["v"])
-        time.sleep(2.0)
+        if (s.get("apri") or "") == "documento":
+            keyboard.send_keys("^{HOME}"); move(600, 500)      # e finiscono nello stesso punto
+        time.sleep(1.2)
     except Exception as ex:
         scrivi_log("AZIONE NON RIUSCITA scena %d: %s" % (n, ex))
     finally:
